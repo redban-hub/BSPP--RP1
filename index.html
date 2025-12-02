@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>SAPEURS POMPIERS - PCS</title>
+    <style>
+        /* Styles CSS inchangés */
+        body { margin: 0; background-color: #222; color: white; font-family: sans-serif; display: flex; height: 100vh; }
+        
+        .sidebar { width: 300px; background-color: #1e1e1e; padding: 15px; box-shadow: 2px 0 5px rgba(0, 0, 0, 0.5); overflow-y: auto; display: flex; flex-direction: column; }
+        .nav-tabs button { background: #333; color: white; border: none; padding: 10px; margin-bottom: 5px; width: 100%; text-align: left; cursor: pointer; border-radius: 4px; transition: background 0.2s; }
+        .nav-tabs button:hover { background: #444; }
+        .nav-tabs button.active { background: #555; font-weight: bold; }
+        
+        #alerte-form-content { flex-grow: 1; overflow-y: auto; padding-top: 15px; }
+        #alerte-form label, #alerte-form button { display: block; margin-top: 10px; }
+        #alerte-form input[type="text"], #alerte-form textarea, #alerte-form select { width: 95%; padding: 8px; margin-top: 5px; background: #333; border: 1px solid #555; color: white; border-radius: 4px; }
+        .btn-declencher { background-color: #d32f2f; color: white; font-weight: bold; padding: 10px; border: none; border-radius: 4px; cursor: pointer; }
+
+        .select-multiple { height: 100px; }
+        
+        .main-content { flex-grow: 1; padding: 20px; overflow-y: auto; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        #pager-alerte { 
+            display: none; 
+            width: 350px;
+            height: 250px;
+            background-color: #000;
+            border: 3px solid gold; 
+            border-radius: 10px;
+            padding: 10px;
+            position: fixed; 
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+            text-shadow: 1px 1px 2px #000;
+            animation: none; 
+        }
+        
+        .pager-clignote {
+            animation: clignote-rouge 0.5s infinite alternate; 
+        }
+
+        @keyframes clignote-rouge {
+            from { border-color: gold; box-shadow: 0 0 10px rgba(255, 255, 0, 0.8); }
+            to { border-color: red; box-shadow: 0 0 20px rgba(255, 0, 0, 1); }
+        }
+
+        .pager-screen { background-color: #334; color: #E8E8E8; padding: 10px; margin-top: 20px; height: 150px; overflow-y: auto; border: 2px solid #555; font-size: 0.9em; }
+        #pager-alerte button { background-color: #007bff; color: white; border: none; padding: 5px 10px; margin-top: 5px; cursor: pointer; border-radius: 3px; float: right; }
+
+        .category-container { margin-bottom: 30px; border: 1px solid #444; border-radius: 8px; padding: 15px; }
+        .category-title { font-size: 1.8em; border-bottom: 2px solid #555; padding-bottom: 5px; margin-top: 0; margin-bottom: 15px; color: #ffeb3b; }
+        .vehicle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+        .card { background: #333; padding: 10px; border-radius: 6px; }
+        .vehicle-name { font-weight: bold; margin-bottom: 5px; }
+        .current-status { padding: 4px; border-radius: 3px; text-align: center; font-size: 0.9em; margin-bottom: 5px; }
+        .status-select { width: 100%; padding: 6px; background: #444; color: white; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
+
+        #personnel-list-container { margin-top: 20px; }
+        .personnel-item { background: #333; padding: 10px; margin-bottom: 5px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+        .personnel-status { font-weight: bold; padding: 5px; border-radius: 3px; margin-right: 10px; }
+        .btn-delete { background: #c0392b; color: white; border: none; padding: 5px 10px; cursor: pointer; border-radius: 3px; }
+        .personnel-info { font-weight: 500; }
+        
+        .status-engarde { background-color: #388e3c; } 
+        .status-indisponible { background-color: #d32f2f; } 
+        .status-pause { background-color: #f57c00; } 
+        .status-absent { background-color: #555; } 
+
+        .red { background-color: #d32f2f; }
+        .orange { background-color: #f57c00; }
+        .blue { background-color: #1976d2; }
+        .green { background-color: #388e3c; }
+
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>SAPEURS POMPIERS - PCS</h2>
+        
+        <div class="nav-tabs">
+            <button onclick="openTab('synoptique')" class="active" id="btn-synoptique">Synoptique Engins</button>
+            <button onclick="openTab('personnel')" id="btn-personnel">Gestion Personnel</button>
+            <button onclick="openTab('alerte')" id="btn-alerte">🔥 Déclenchement Alerte</button>
+        </div>
+        
+        <div id="alerte-form-content">
+            <div id="alerte" class="tab-content">
+                <h3>Formulaire d'Alerte</h3>
+                <form id="alerte-form">
+                    <label for="type_intervention">Type d'intervention :</label>
+                    <input type="text" id="type_intervention" placeholder="Ex: AVP, Fuite de gaz..." required>
+                    
+                    <label for="adresse">Adresse :</label>
+                    <input type="text" id="adresse" placeholder="Lieu exact" required>
+                    
+                    <label for="observations">Observations :</label>
+                    <textarea id="observations" placeholder="Détails, blessés..." rows="3"></textarea>
+                    
+                    <label for="engins_select">Sélectionner les Engins :</label>
+                    <select id="engins_select" multiple class="select-multiple" required></select>
+
+                    <label for="agents_select">Sélectionner les Agents :</label>
+                    <select id="agents_select" multiple class="select-multiple" required></select>
+                    
+                    <button type="submit" class="btn-declencher">🚨 Déclencher l'Alerte (BIP)</button>
+                </form>
+            </div>
+        </div>
+        
+    </div>
+
+    <div class="main-content">
+        
+        <div id="synoptique" class="tab-content active">
+            <h1>Synoptique Opérationnel Engins</h1>
+            <div id="categories-container">
+                </div>
+        </div>
+
+        <div id="personnel" class="tab-content">
+            <h1>Gestion du Personnel</h1>
+            
+            <h3>Ajouter/Modifier un Agent</h3>
+            <form id="add-personnel-form">
+                
+                <label for="agent_grade">Grade :</label>
+                <select id="agent_grade" required>
+                    <optgroup label="--- Officier Supérieur ---">
+                        <option value="Contrôleur Général">Contrôleur Général</option>
+                        <option value="Colonel">Colonel</option>
+                        <option value="Lieutenant Colonel">Lieutenant Colonel</option>
+                    </optgroup>
+                    <optgroup label="--- Officier Subalterne ---">
+                        <option value="Commandant">Commandant</option>
+                        <option value="Capitaine">Capitaine</option>
+                        <option value="Lieutenant">Lieutenant</option>
+                    </optgroup>
+                    <optgroup label="--- Sous Officier ---">
+                        <option value="Adjudant Chef">Adjudant Chef</option>
+                        <option value="Adjudant">Adjudant</option>
+                        <option value="Sergent de Carrière">Sergent de Carrière</option>
+                        <option value="Sergent Chef">Sergent Chef</option>
+                        <option value="Sergent">Sergent</option>
+                    </optgroup>
+                    <optgroup label="--- Militaire du Rang ---">
+                        <option value="Caporal Chef">Caporal Chef</option>
+                        <option value="Caporal">Caporal</option>
+                        <option value="Sapeur 1er Classe">Sapeur 1er Classe</option>
+                        <option value="Sapeur 2 Classe">Sapeur 2 Classe</option>
+                    </optgroup>
+                </select>
+
+                <label for="agent_name">Nom/Prénom :</label>
+                <input type="text" id="agent_name" placeholder="Ex: Dupont J." required>
+                
+                <label for="agent_status">Statut :</label>
+                <select id="agent_status" required>
+                    <option value="EN GARDE" data-color="status-engarde">EN GARDE</option>
+                    <option value="INDISPONIBLE" data-color="status-indisponible">INDISPONIBLE</option>
+                    <option value="PAUSE" data-color="status-pause">PAUSE</option>
+                    <option value="ABSENT" data-color="status-absent">ABSENT</option>
+                </select>
+                
+                <button type="submit">Ajouter / Mettre à Jour</button>
+            </form>
+
+            <hr style="margin-top: 20px;">
+            <h3>Liste du Personnel</h3>
+            <div id="personnel-list-container">
+                </div>
+        </div>
+        
+    </div>
+    
+    <div id="pager-alerte">
+        <div class="pager-screen">
+            <p><strong>[NOUVELLE ALERTE]</strong></p>
+            <p>Type: <strong id="alerte-type"></strong></p>
+            <p>Adresse: <strong id="alerte-adresse"></strong></p>
+            <p>Engins : <span id="alerte-engins"></span></p>
+            <p>Agents : <span id="alerte-agents"></span></p>
+            <p>Obs: <span id="alerte-observations"></span></p>
+        </div>
+        <button onclick="acquitterAlerte()">Acquitter Alerte</button>
+    </div>
+
+    <audio id="alerte-sonore" src="https://assets.mixkit.co/sfx/preview/mixkit-analog-alarm-988.mp3"></audio>
+
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const categoriesContainer = document.getElementById('categories-container');
+        const personnelListContainer = document.getElementById('personnel-list-container');
+        const pagerAlerte = document.getElementById('pager-alerte');
+        const alerteForm = document.getElementById('alerte-form');
+        const addPersonnelForm = document.getElementById('add-personnel-form');
+        const alerteSonore = document.getElementById('alerte-sonore');
+        const enginsSelect = document.getElementById('engins_select');
+        const agentsSelect = document.getElementById('agents_select');
+        // const agentGradeSelect = document.getElementById('agent_grade'); // Plus besoin de cette référence
+
+        // L'ordre de tri est conservé car il est essentiel au tri hiérarchique
+        const GRADE_ORDER = {
+            'Contrôleur Général': 1,
+            'Colonel': 2,
+            'Lieutenant Colonel': 3,
+            'Commandant': 4,
+            'Capitaine': 5,
+            'Lieutenant': 6,
+            'Adjudant Chef': 7,
+            'Adjudant': 8,
+            'Sergent de Carrière': 9,
+            'Sergent Chef': 10,
+            'Sergent': 11,
+            'Caporal Chef': 12,
+            'Caporal': 13,
+            'Sapeur 1er Classe': 14,
+            'Sapeur 2 Classe': 15,
+            '': 99 
+        };
+
+        const STATUTS_ENGINS = [
+            { status: 'DISPONIBLE', color: 'green' },
+            { status: 'PIQUET', color: 'orange' },
+            { status: 'DEPART CS', color: 'red' },
+            { status: 'SUR LIEUX', color: 'orange' },
+            { status: 'TRANSPORT HÔPITAL', color: 'blue' },
+            { status: 'INDISPONIBLE', color: 'red' }
+        ];
+
+        const STATUTS_PERSONNEL = {
+            'EN GARDE': 'status-engarde',
+            'INDISPONIBLE': 'status-indisponible',
+            'PAUSE': 'status-pause',
+            'ABSENT': 'status-absent'
+        };
+
+        // --- Fonctions d'Affichage ---
+
+        function openTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.nav-tabs button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            document.getElementById(tabName).classList.add('active');
+            document.getElementById(`btn-${tabName}`).classList.add('active');
+        }
+        
+        function renderSelectEngin(vehicleId, currentStatus) {
+            let options = STATUTS_ENGINS.map(s => {
+                const selected = s.status === currentStatus ? 'selected' : '';
+                return `<option value="${s.status}" data-color="${s.color}" ${selected}>${s.status}</option>`;
+            }).join('');
+            
+            return `
+                <select class="status-select" onchange="handleStatusChange(this, '${vehicleId}')">
+                    ${options}
+                </select>
+            `;
+        }
+        
+        function renderCategories(categories) {
+            categoriesContainer.innerHTML = '';
+            let allEngins = []; 
+            
+            for (const category in categories) {
+                const vehicles = categories[category];
+                
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'category-container';
+                categoryDiv.innerHTML = `<h3 class="category-title">${category}</h3>`;
+                
+                const gridDiv = document.createElement('div');
+                gridDiv.className = 'vehicle-grid';
+
+                vehicles.forEach(v => {
+                    allEngins.push(v);
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.innerHTML = `
+                        <div class="vehicle-name">${v.id}</div>
+                        <div class="current-status ${v.color}" data-id="${v.id}-status">${v.status}</div>
+                        ${renderSelectEngin(v.id, v.status)}
+                    `;
+                    gridDiv.appendChild(card);
+                });
+                
+                categoryDiv.appendChild(gridDiv);
+                categoriesContainer.appendChild(categoryDiv);
+            }
+            
+            updateAlerteSelect(enginsSelect, allEngins.map(e => e.id));
+        }
+        
+        // La fonction renderPersonnel revient à un affichage simple, mais conserve le tri
+        function renderPersonnel(personnelList) {
+            personnelListContainer.innerHTML = '';
+            
+            // 1. Tri de la liste par ordre de grade (conservé)
+            personnelList.sort((a, b) => {
+                const gradeA = GRADE_ORDER[a.grade] || 99;
+                const gradeB = GRADE_ORDER[b.grade] || 99;
+                return gradeA - gradeB;
+            });
+            
+            updateAlerteSelect(agentsSelect, personnelList.map(p => p.nom));
+
+            // 2. Affichage des agents triés SANS le symbole de galon
+            personnelList.forEach(p => {
+                const item = document.createElement('div');
+                item.className = 'personnel-item';
+                
+                const statusColorClass = STATUTS_PERSONNEL[p.status] || 'status-absent';
+
+                item.innerHTML = `
+                    <span class="personnel-info">
+                        <strong>${p.grade}</strong> ${p.nom} 
+                    </span>
+                    <div>
+                        <span class="personnel-status ${statusColorClass}">${p.status}</span>
+                        <button class="btn-delete" onclick="deletePersonnel('${p.nom}')">Supprimer</button>
+                    </div>
+                `;
+                personnelListContainer.appendChild(item);
+            });
+        }
+        
+        function renderAlerte(alerte) {
+            if (alerte) {
+                document.getElementById('alerte-type').textContent = alerte.type;
+                document.getElementById('alerte-adresse').textContent = alerte.adresse;
+                document.getElementById('alerte-observations').textContent = alerte.observations;
+                document.getElementById('alerte-engins').textContent = alerte.engins_select.join(', ');
+                document.getElementById('alerte-agents').textContent = alerte.agents_select.join(', ');
+                
+                pagerAlerte.style.display = 'block';
+                pagerAlerte.classList.add('pager-clignote');
+                
+                alerteSonore.play().catch(error => {
+                    console.warn("Impossible de jouer le son sans interaction utilisateur.");
+                });
+
+            } else {
+                pagerAlerte.style.display = 'none';
+                pagerAlerte.classList.remove('pager-clignote');
+                alerteSonore.pause();
+                alerteSonore.currentTime = 0; 
+            }
+        }
+
+        function updateAlerteSelect(selectElement, optionsArray) {
+            selectElement.innerHTML = '';
+            optionsArray.forEach(optionText => {
+                const option = document.createElement('option');
+                option.value = optionText;
+                option.textContent = optionText;
+                selectElement.appendChild(option);
+            });
+        }
+
+        // --- GESTION DES EVENEMENTS (Socket.IO) ---
+
+        socket.on('update-list', renderCategories); 
+        socket.on('update-personnel', renderPersonnel);
+        socket.on('update-alerte', renderAlerte);
+
+        // --- LOGIQUE DES ACTIONS UTILISATEUR ---
+
+        function handleStatusChange(selectElement, vehicleId) {
+            const selectedOption = selectElement.options[selectElement.selectedIndex];
+            const newStatus = selectedOption.value;
+            const newColor = selectedOption.getAttribute('data-color');
+
+            const statusDiv = document.querySelector(`[data-id="${vehicleId}-status"]`);
+            if (statusDiv) {
+                statusDiv.className = `current-status ${newColor}`;
+                statusDiv.textContent = newStatus;
+            }
+
+            socket.emit('change-status', { 
+                id: vehicleId, 
+                status: newStatus, 
+                color: newColor 
+            });
+        }
+
+        // Ajout/Mise à jour du personnel
+        addPersonnelForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const statusSelect = document.getElementById('agent_status');
+            const selectedOption = statusSelect.options[statusSelect.selectedIndex];
+            
+            const data = {
+                nom: document.getElementById('agent_name').value.trim(),
+                grade: document.getElementById('agent_grade').value, 
+                status: statusSelect.value,
+                color: selectedOption.getAttribute('data-color')
+            };
+
+            if (data.nom) {
+                socket.emit('add-personnel', data);
+                addPersonnelForm.reset(); 
+            }
+        });
+
+        function deletePersonnel(nom) {
+            if (confirm(`Voulez-vous vraiment supprimer l'agent ${nom} ?`)) {
+                socket.emit('delete-personnel', nom);
+            }
+        }
+
+        // Déclenchement de l'alerte
+        alerteForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const engins_select = Array.from(enginsSelect.selectedOptions).map(option => option.value);
+            const agents_select = Array.from(agentsSelect.selectedOptions).map(option => option.value);
+
+            if (engins_select.length === 0 || agents_select.length === 0) {
+                alert("Veuillez sélectionner au moins un engin et un agent pour l'intervention.");
+                return;
+            }
+
+            const data = {
+                type: document.getElementById('type_intervention').value,
+                adresse: document.getElementById('adresse').value,
+                observations: document.getElementById('observations').value,
+                engins_select: engins_select,
+                agents_select: agents_select,
+                timestamp: new Date().toLocaleTimeString()
+            };
+
+            socket.emit('declencher-alerte', data);
+            alerteForm.reset();
+            enginsSelect.value = '';
+            agentsSelect.value = '';
+        });
+
+        function acquitterAlerte() {
+            if (confirm("Voulez-vous supprimer/acquitter cette alerte pour tous les utilisateurs ?")) {
+                socket.emit('supprimer-alerte');
+            }
+        }
+        
+        openTab('synoptique'); 
+    </script>
+</body>
+</html>
